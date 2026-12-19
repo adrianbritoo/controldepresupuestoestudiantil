@@ -14,6 +14,9 @@ database_url = os.environ.get("DATABASE_URL")
 if database_url:
     if database_url.startswith("postgres://"):
         database_url = database_url.replace("postgres://", "postgresql://", 1)
+    # SQLAlchemy 2.1 usa por defecto el driver "psycopg" (v3); forzamos psycopg2
+    if database_url.startswith("postgresql://"):
+        database_url = database_url.replace("postgresql://", "postgresql+psycopg2://", 1)
 else:
     database_url = "sqlite:///" + os.path.join(BASE_DIR, "gastos.db")
 

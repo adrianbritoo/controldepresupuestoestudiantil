@@ -1,1 +1,169 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Control de Gastos Estudiantil</title>
+<style>
+  :root {
+    --bg: #f3f4fb; --card: #ffffff; --ink: #1f2540; --muted: #6b7194;
+    --primary: #5b5bd6; --primary-d: #4747b8; --line: #e6e8f4;
+    --verde: #16a34a; --amarillo: #d97706; --rojo: #dc2626;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--ink); }
+  header { background: linear-gradient(135deg, #5b5bd6, #8b5cf6); color: #fff; padding: 28px 20px; text-align: center; }
+  header h1 { margin: 0 0 4px; font-size: 1.7rem; }
+  header p { margin: 0; opacity: .9; }
+  main { max-width: 1000px; margin: 24px auto; padding: 0 16px 48px; display: grid; gap: 20px; }
+  .card { background: var(--card); border-radius: 16px; padding: 22px; box-shadow: 0 4px 18px rgba(40,40,100,.08); }
+  .card h2 { margin: 0 0 14px; font-size: 1.15rem; }
+  form.grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); align-items: end; }
+  label { display: block; font-size: .82rem; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+  input, select { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 1rem; background: #fff; color: var(--ink); }
+  input:focus, select:focus { outline: 2px solid var(--primary); border-color: transparent; }
+  button { cursor: pointer; border: 0; border-radius: 10px; padding: 11px 18px; font-size: 1rem; font-weight: 600; color: #fff; background: var(--primary); transition: .15s; }
+  button:hover { background: var(--primary-d); }
+  button.sec { background: #eef0fb; color: var(--primary-d); }
+  button.sec:hover { background: #e0e3f7; }
+  button.del { background: #fee2e2; color: var(--rojo); padding: 6px 10px; font-size: .85rem; }
+  button.del:hover { background: #fecaca; }
+  button.peligro { background: var(--rojo); }
+  .flash { padding: 12px 16px; border-radius: 10px; font-weight: 600; }
+  .flash.ok { background: #dcfce7; color: #166534; }
+  .flash.error { background: #fee2e2; color: #991b1b; }
+  .flash.alerta { background: #fef3c7; color: #92400e; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 10px 8px; text-align: left; border-bottom: 1px solid var(--line); }
+  th { font-size: .8rem; text-transform: uppercase; color: var(--muted); letter-spacing: .04em; }
+  td.num, th.num { text-align: right; }
+  .badge { background: #eef0fb; color: var(--primary-d); padding: 3px 10px; border-radius: 999px; font-size: .8rem; font-weight: 600; }
+  .vacio { text-align: center; color: var(--muted); padding: 22px; }
+  .stats { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+  .stat { background: var(--bg); border-radius: 12px; padding: 14px; }
+  .stat small { color: var(--muted); font-weight: 600; display: block; margin-bottom: 4px; }
+  .stat strong { font-size: 1.35rem; }
+  .barra { height: 16px; background: var(--line); border-radius: 999px; overflow: hidden; margin: 10px 0 6px; }
+  .barra span { display: block; height: 100%; border-radius: 999px; }
+  .verde { color: var(--verde); } .amarillo { color: var(--amarillo); } .rojo { color: var(--rojo); }
+  .bg-verde { background: var(--verde); } .bg-amarillo { background: var(--amarillo); } .bg-rojo { background: var(--rojo); }
+  .estado { text-align: center; padding: 16px; border-radius: 14px; font-size: 1.25rem; font-weight: 700; }
+  .estado.verde { background: #dcfce7; } .estado.amarillo { background: #fef3c7; } .estado.rojo { background: #fee2e2; }
+  .acciones { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+  .cats { display: grid; gap: 8px; }
+  .cat-row { display: flex; justify-content: space-between; padding: 8px 12px; background: var(--bg); border-radius: 10px; }
+  .cat-row.top { outline: 2px solid var(--primary); }
+</style>
+</head>
+<body>
+<header>
+  <h1>💸 Control de Gastos Estudiantil</h1>
+  <p>Registra tus gastos y mantén tu presupuesto mensual bajo control</p>
+</header>
 
+<main>
+  {% with mensajes = get_flashed_messages(with_categories=true) %}
+    {% for cat, msg in mensajes %}
+      <div class="flash {{ cat }}">{{ '⚠️ ' if cat == 'alerta' else ('❌ ' if cat == 'error' else '✅ ') }}{{ msg }}</div>
+    {% endfor %}
+  {% endwith %}
+
+  {% if not perfil %}
+  <section class="card">
+    <h2>👤 Datos iniciales</h2>
+    <form class="grid" method="post" action="{{ url_for('guardar_perfil') }}">
+      <div><label>Nombre del estudiante</label><input name="nombre" required maxlength="100" placeholder="Ej: María Pérez"></div>
+      <div><label>Presupuesto mensual ($)</label><input name="presupuesto" type="number" step="0.01" min="0.01" required placeholder="Ej: 150.00"></div>
+      <div><button type="submit">Comenzar</button></div>
+    </form>
+  </section>
+  {% else %}
+
+  <section class="card">
+    <h2>👤 {{ perfil.nombre }} — Presupuesto mensual: <span class="badge">${{ '%.2f'|format(perfil.presupuesto) }}</span></h2>
+    <form class="grid" method="post" action="{{ url_for('registrar_gasto') }}">
+      <div><label>Descripción del gasto</label><input name="descripcion" required maxlength="200" placeholder="Ej: Pasaje de bus"></div>
+      <div><label>Categoría</label>
+        <select name="categoria">{% for c in categorias %}<option>{{ c }}</option>{% endfor %}</select>
+      </div>
+      <div><label>Monto ($)</label><input name="monto" type="number" step="0.01" min="0.01" required placeholder="0.00"></div>
+      <div><button type="submit">➕ Registrar gasto</button></div>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>🧾 Lista de gastos registrados ({{ res.cantidad }})</h2>
+    {% if gastos %}
+    <div style="overflow-x:auto">
+    <table>
+      <thead><tr><th>#</th><th>Descripción</th><th>Categoría</th><th class="num">Monto</th><th></th></tr></thead>
+      <tbody>
+        {% for g in gastos %}
+        <tr>
+          <td>{{ loop.index }}</td>
+          <td>{{ g.descripcion }}</td>
+          <td><span class="badge">{{ g.categoria }}</span></td>
+          <td class="num">${{ '%.2f'|format(g.monto) }}{% if g.monto > perfil.presupuesto * 0.25 %} <span title="Este es un gasto alto">⚠️</span>{% endif %}</td>
+          <td class="num"><form method="post" action="{{ url_for('eliminar', gasto_id=g.id) }}" style="display:inline"><button class="del" type="submit">Eliminar</button></form></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% else %}
+      <div class="vacio">Aún no hay gastos registrados.</div>
+    {% endif %}
+  </section>
+
+  <section class="card" id="resumen">
+    <h2>📊 Resumen</h2>
+    <div class="stats">
+      <div class="stat"><small>Total gastado</small><strong>${{ '%.2f'|format(res.total) }}</strong></div>
+      <div class="stat"><small>Saldo disponible</small><strong class="{{ 'rojo' if res.saldo < 0 else '' }}">${{ '%.2f'|format(res.saldo) }}</strong></div>
+      <div class="stat"><small>Promedio por gasto</small><strong>${{ '%.2f'|format(res.promedio) }}</strong></div>
+      <div class="stat"><small>Presupuesto utilizado</small><strong class="{{ res.clase }}">{{ '%.1f'|format(res.porcentaje) }}%</strong></div>
+    </div>
+    <div class="barra"><span class="bg-{{ res.clase }}" style="width: {{ [res.porcentaje, 100]|min }}%"></span></div>
+
+    <h2 style="margin-top:20px">Total por categoría</h2>
+    <div class="cats">
+      {% for c in categorias %}
+      <div class="cat-row {{ 'top' if c in res.categorias_mayor and res.cantidad > 0 }}">
+        <span>{{ c }}{% if c in res.categorias_mayor and res.cantidad > 0 %} 🏆{% endif %}</span>
+        <strong>${{ '%.2f'|format(res.totales[c]) }}</strong>
+      </div>
+      {% endfor %}
+    </div>
+    <p style="margin-bottom:0"><strong>Categoría con mayor gasto:</strong>
+      {% if res.categorias_mayor %}{{ res.categorias_mayor|join(', ') }} (${{ '%.2f'|format(res.mayor) }}){% else %}—{% endif %}
+    </p>
+  </section>
+
+  <section class="card" id="final">
+    <h2>🎯 Estado del presupuesto</h2>
+    <div class="estado {{ res.clase }}">{{ res.estado }}</div>
+    <div class="acciones">
+      {% if not perfil.finalizado %}
+      <form method="post" action="{{ url_for('finalizar') }}"><button class="sec" type="submit">✔ No registrar más gastos (ver reporte final)</button></form>
+      {% endif %}
+      <form method="post" action="{{ url_for('reiniciar') }}" onsubmit="return confirm('Se borrarán todos los datos. ¿Continuar?')"><button class="peligro" type="submit">🗑 Reiniciar todo</button></form>
+    </div>
+  </section>
+
+  {% if perfil.finalizado %}
+  <section class="card" style="border:2px solid var(--primary)">
+    <h2>📋 Reporte final</h2>
+    <p><strong>Estudiante:</strong> {{ perfil.nombre }}<br>
+    <strong>Presupuesto mensual:</strong> ${{ '%.2f'|format(perfil.presupuesto) }}<br>
+    <strong>Total gastado:</strong> ${{ '%.2f'|format(res.total) }} en {{ res.cantidad }} gasto(s)<br>
+    <strong>Saldo disponible:</strong> ${{ '%.2f'|format(res.saldo) }}<br>
+    <strong>Promedio de gastos:</strong> ${{ '%.2f'|format(res.promedio) }}<br>
+    <strong>Categoría con mayor gasto:</strong> {% if res.categorias_mayor %}{{ res.categorias_mayor|join(', ') }}{% else %}—{% endif %}<br>
+    <strong>Porcentaje utilizado:</strong> {{ '%.1f'|format(res.porcentaje) }}%</p>
+    <div class="estado {{ res.clase }}">{{ res.estado }}</div>
+  </section>
+  {% endif %}
+  {% endif %}
+</main>
+</body>
+</html>
